@@ -1,58 +1,133 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# KONTEN
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi Laravel 13 untuk mengelola konten promosi, sinkronisasi metrik media sosial, analytics, dan laporan.
 
-## About Laravel
+## Persyaratan
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Git
+- Docker Desktop dengan Docker Compose v2
+- VS Code (opsional, disarankan)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+PHP, Composer, Node.js, dan MySQL dijalankan di container; tidak perlu dipasang manual di Windows.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Versi runtime Docker
 
-## Learning Laravel
+- PHP CLI 8.4
+- Composer 2
+- Node.js 22 LTS dan npm dari image `node:22-alpine`
+- MySQL 8.0
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+`composer.json` dan `composer.lock` saat ini mengizinkan PHP `^8.3`; image Docker menggunakan PHP 8.4 agar runtime tim seragam dan memenuhi target PHP 8.4+.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Menjalankan project
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+1. Clone repository dan buka folder project:
 
-## Agentic Development
+   ```powershell
+   git clone <URL-REPOSITORY>
+   Set-Location KONTEN
+   ```
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+2. Salin template environment hanya bila `.env` belum ada. Perintah ini tidak menimpa `.env` developer:
 
-```bash
-composer require laravel/boost --dev
+   ```powershell
+   if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+   ```
 
-php artisan boost:install
+3. Bangun image dan jalankan aplikasi:
+
+   ```powershell
+   docker compose up -d --build
+   ```
+
+   Container app akan mengisi dependency Composer, membuat `APP_KEY` hanya jika masih kosong, lalu menjalankan `php artisan migrate --force`. Migration normal digunakan; data tidak dihapus.
+
+4. Tunggu sampai service siap:
+
+   ```powershell
+   docker compose ps
+   ```
+
+5. Buka aplikasi:
+
+   - Laravel: <http://localhost:8000>
+   - Vite/HMR: <http://localhost:5174>
+
+Vite berjalan di port 5173 di dalam container. Port host 5173 sedang digunakan pada mesin pengembangan ini, jadi Docker mempublikasikannya sebagai 5174. MySQL hanya tersedia di jaringan internal Docker (host `mysql`, port 3306) dan tidak mengambil port MySQL Windows.
+
+## Environment
+
+`.env.example` berisi nilai database lokal Docker. Compose juga mengirim konfigurasi koneksi internal kepada service Laravel. Setiap developer memiliki file `.env` lokal sendiri; jangan commit `.env` atau memasukkan API secret ke Dockerfile.
+
+Kredensial MySQL dalam Compose (`konten_user` / `konten_password`, root `root`) ditujukan untuk development lokal, bukan production.
+
+Jika `.env` belum memiliki `APP_KEY`, entrypoint Docker membuat key sekali. Jangan menjalankan `key:generate` lagi setelah aplikasi menyimpan token OAuth terenkripsi; mengganti key membuat data terenkripsi lama tidak bisa dibaca.
+
+## Perintah umum
+
+```powershell
+# Membuat key secara manual hanya jika APP_KEY masih kosong
+docker compose exec app php artisan key:generate
+
+# Menjalankan migration secara normal
+docker compose exec app php artisan migrate
+
+# Seeder utama (mengisi mapping metrik dan admin awal jika database belum memiliki user)
+docker compose exec app php artisan db:seed
+
+# Data demo khusus development
+docker compose exec app php artisan db:seed --class=DemoDataSeeder
+
+# Test
+docker compose exec app php artisan test
+
+# Artisan lainnya
+docker compose exec app php artisan route:list
+
+# Composer
+docker compose exec app composer require nama-package
+
+# NPM
+docker compose exec node npm install nama-package
+
+# Build asset produksi
+docker compose exec node npm run build
+
+# Log semua service
+docker compose logs -f --tail=100
+
+# Log satu service
+docker compose logs -f app
+
+# Menghentikan container (named volume database tetap tersimpan)
+docker compose down
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Service `queue` menjalankan worker Laravel dan service `scheduler` menjalankan scheduler. Keduanya start setelah app sehat. Untuk sinkronisasi media sosial, konfigurasi API dan akun OAuth yang sah tetap harus disiapkan di `.env`.
 
-## Contributing
+## Database dan data
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Data MySQL tersimpan di named volume `mysql_data` dan bertahan setelah `docker compose down` atau container dibuat ulang. Setiap clone di komputer developer memiliki volume lokalnya sendiri.
 
-## Code of Conduct
+Jangan gunakan `docker compose down -v` jika ingin mempertahankan database. Jangan jalankan `migrate:fresh` atau `db:wipe` pada data yang ingin disimpan.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Mengambil update terbaru dari GitHub
 
-## Security Vulnerabilities
+Simpan perubahan lokal terlebih dahulu, lalu:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```powershell
+git pull
+docker compose up -d --build
+```
 
-## License
+Compose membangun ulang app ketika Dockerfile atau dependency berubah. Volume database dan file `.env` lokal tidak ditimpa.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Troubleshooting Windows
+
+- **Docker daemon tidak aktif:** buka Docker Desktop, tunggu status “Running”, lalu ulangi `docker compose up -d --build`.
+- **Port 8000 bentrok:** hentikan aplikasi lain yang memakai port tersebut atau ubah port host di bagian `ports` service `app` (angka kiri); gunakan port yang sama pada `APP_URL` di Compose.
+- **Vite/HMR tidak tersambung:** pastikan port 5174 tersedia dan service `node` berstatus running. Periksa `docker compose logs -f node`.
+- **Database belum siap:** tunggu healthcheck MySQL menjadi `healthy`, lalu lihat `docker compose logs -f mysql app`.
+- **Perubahan dependency tidak terbaca:** bangun ulang dengan `docker compose up -d --build`; dependency PHP dan npm dipasang dari lockfile masing-masing.
+- **Environment berubah:** restart service terkait dengan `docker compose restart app queue scheduler`. File `.env` yang sudah ada tidak diganti otomatis.
+- **Aplikasi menggunakan key lama:** jangan membuat key baru jika ada token OAuth atau data terenkripsi yang perlu dipertahankan.
