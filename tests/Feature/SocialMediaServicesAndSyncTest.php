@@ -11,7 +11,9 @@ use App\Models\Content;
 use App\Models\SocialAccount;
 use App\Models\SocialConnection;
 use App\Models\SyncLog;
+use App\Models\User;
 use App\Services\SocialMedia\ContentSyncService;
+use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -20,6 +22,63 @@ use Tests\TestCase;
 class SocialMediaServicesAndSyncTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_tiktok_oauth_uses_pkce_challenge_and_code_verifier(): void
+    {
+        config([
+            'services.tiktok.client_key' => 'tk_key',
+            'services.tiktok.client_secret' => 'tk_secret',
+            'services.tiktok.redirect_uri' => 'http://localhost/social-accounts/callback/tiktok',
+        ]);
+
+        Http::fake([
+            'https://open.tiktokapis.com/v2/oauth/token/' => Http::response([
+                'access_token' => 'new-tiktok-access-token',
+                'refresh_token' => 'new-tiktok-refresh-token',
+                'expires_in' => 86400,
+                'scope' => 'user.info.basic,video.list',
+            ]),
+            'https://open.tiktokapis.com/v2/user/info*' => Http::response([
+                'data' => [
+                    'user' => [
+                        'open_id' => 'tiktok-open-id',
+                        'display_name' => 'TikTok Test',
+                        'username' => 'konten.test',
+                    ],
+                ],
+            ]),
+        ]);
+
+        $admin = User::factory()->admin()->create();
+        $redirectResponse = $this->actingAs($admin)
+            ->get(route('social-accounts.redirect', 'tiktok'));
+
+        $redirectResponse->assertRedirect();
+
+        $authorizationQuery = [];
+        parse_str((string) parse_url($redirectResponse->headers->get('Location'), PHP_URL_QUERY), $authorizationQuery);
+
+        $codeVerifier = (string) session('social_oauth_code_verifier');
+        $expectedCodeChallenge = rtrim(strtr(base64_encode(hash('sha256', $codeVerifier, true)), '+/', '-_'), '=');
+
+        $this->assertNotSame('', $codeVerifier);
+        $this->assertSame($expectedCodeChallenge, $authorizationQuery['code_challenge'] ?? null);
+        $this->assertSame('S256', $authorizationQuery['code_challenge_method'] ?? null);
+
+        $state = (string) session('social_oauth_state');
+        $this->get(route('social-accounts.callback', 'tiktok').'?'.http_build_query([
+            'code' => 'tiktok-authorization-code',
+            'state' => $state,
+        ]))->assertRedirect(route('social-accounts.index'));
+
+        Http::assertSent(fn (HttpRequest $request): bool => $request->url() === 'https://open.tiktokapis.com/v2/oauth/token/'
+            && ($request->data()['code_verifier'] ?? null) === $codeVerifier);
+
+        $this->assertDatabaseHas('social_accounts', [
+            'platform' => Platform::TikTok->value,
+            'external_account_id' => 'tiktok-open-id',
+        ]);
+    }
 
     public function test_youtube_sync_saves_snapshot_and_sanitizes_payload(): void
     {

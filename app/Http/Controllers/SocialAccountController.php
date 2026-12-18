@@ -73,13 +73,21 @@ class SocialAccountController extends Controller
         $request->session()->put('social_oauth_state', $state);
         $request->session()->put('social_oauth_platform', $platformEnum->value);
 
-        return redirect()->away($service->getAuthorizationUrl($state));
+        $codeChallenge = null;
+        if ($platformEnum === Platform::TikTok) {
+            $codeVerifier = Str::random(64);
+            $request->session()->put('social_oauth_code_verifier', $codeVerifier);
+            $codeChallenge = rtrim(strtr(base64_encode(hash('sha256', $codeVerifier, true)), '+/', '-_'), '=');
+        }
+
+        return redirect()->away($service->getAuthorizationUrl($state, $codeChallenge));
     }
 
     public function callback(Request $request, string $provider): RedirectResponse
     {
         $sessionState = (string) $request->session()->pull('social_oauth_state', '');
         $sessionPlatform = (string) $request->session()->pull('social_oauth_platform', '');
+        $codeVerifier = (string) $request->session()->pull('social_oauth_code_verifier', '');
         $incomingState = (string) $request->query('state', '');
 
         if ($sessionState === '' || $incomingState === '' || ! hash_equals($sessionState, $incomingState)) {
@@ -110,7 +118,18 @@ class SocialAccountController extends Controller
         }
 
         $service = $this->factory->make($platformEnum);
-        $result = $service->authenticate($code);
+        $params = [];
+        if ($platformEnum === Platform::TikTok) {
+            if ($codeVerifier === '') {
+                return redirect()->route('social-accounts.index')->withErrors([
+                    'oauth' => 'Sesi PKCE TikTok hilang atau kedaluwarsa. Silakan ulangi proses koneksi.',
+                ]);
+            }
+
+            $params['code_verifier'] = $codeVerifier;
+        }
+
+        $result = $service->authenticate($code, $params);
 
         if (! $result->success) {
             return redirect()->route('social-accounts.index')->withErrors([

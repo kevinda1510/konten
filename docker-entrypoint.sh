@@ -13,6 +13,7 @@ if ! grep -Eq '^APP_KEY=[^[:space:]]+' .env; then
     php artisan key:generate --force --no-interaction
 fi
 
+php artisan config:cache --no-interaction
 php artisan migrate --force --no-interaction
 
 if [ ! -L public/storage ]; then

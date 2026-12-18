@@ -7,6 +7,7 @@ services:
     volumes:
       - .:/var/www/html
       - composer_vendor:/var/www/html/vendor
+      - bootstrap_cache:/var/www/html/bootstrap/cache
     environment: &laravel-environment
       APP_NAME: KONTEN
       APP_ENV: local
@@ -15,7 +16,7 @@ services:
       DB_CONNECTION: mysql
       DB_HOST: mysql
       DB_PORT: "3306"
-      DB_DATABASE: konten_db
+      DB_DATABASE: konten_tracker
       DB_USERNAME: konten_user
       DB_PASSWORD: konten_password
       DB_URL: ""
@@ -42,7 +43,7 @@ services:
   mysql:
     image: mysql:8.0
     environment:
-      MYSQL_DATABASE: konten_db
+      MYSQL_DATABASE: konten_tracker
       MYSQL_USER: konten_user
       MYSQL_PASSWORD: konten_password
       MYSQL_ROOT_PASSWORD: root
@@ -68,6 +69,7 @@ services:
     volumes:
       - .:/var/www/html
       - composer_vendor:/var/www/html/vendor
+      - bootstrap_cache:/var/www/html/bootstrap/cache
     environment: *laravel-environment
     depends_on:
       app:
@@ -84,6 +86,7 @@ services:
     volumes:
       - .:/var/www/html
       - composer_vendor:/var/www/html/vendor
+      - bootstrap_cache:/var/www/html/bootstrap/cache
     environment: *laravel-environment
     depends_on:
       app:
@@ -106,4 +109,5 @@ services:
 volumes:
   mysql_data:
   composer_vendor:
+  bootstrap_cache:
   node_modules:

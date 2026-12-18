@@ -54,7 +54,7 @@ class YouTubeService extends BaseSocialMediaService
         return $missing;
     }
 
-    public function getAuthorizationUrl(string $state): string
+    public function getAuthorizationUrl(string $state, ?string $codeChallenge = null): string
     {
         $query = http_build_query([
             'client_id' => config('services.google.client_id'),

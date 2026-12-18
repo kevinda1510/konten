@@ -48,7 +48,7 @@ class FacebookService extends BaseSocialMediaService
         return "https://graph.facebook.com/{$version}/".ltrim($path, '/');
     }
 
-    public function getAuthorizationUrl(string $state): string
+    public function getAuthorizationUrl(string $state, ?string $codeChallenge = null): string
     {
         $version = config('services.meta.graph_version', 'v21.0');
         $query = http_build_query([

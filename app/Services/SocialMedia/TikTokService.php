@@ -41,17 +41,22 @@ class TikTokService extends BaseSocialMediaService
         return $missing;
     }
 
-    public function getAuthorizationUrl(string $state): string
+    public function getAuthorizationUrl(string $state, ?string $codeChallenge = null): string
     {
-        $query = http_build_query([
+        $authorizationParams = [
             'client_key' => config('services.tiktok.client_key'),
             'scope' => 'user.info.basic,video.list',
             'response_type' => 'code',
             'redirect_uri' => config('services.tiktok.redirect_uri'),
             'state' => $state,
-        ]);
+        ];
 
-        return 'https://www.tiktok.com/v2/auth/authorize/?'.$query;
+        if ($codeChallenge !== null) {
+            $authorizationParams['code_challenge'] = $codeChallenge;
+            $authorizationParams['code_challenge_method'] = 'S256';
+        }
+
+        return 'https://www.tiktok.com/v2/auth/authorize/?'.http_build_query($authorizationParams);
     }
 
     public function authenticate(string $code, array $params = []): SocialApiResult
@@ -60,11 +65,20 @@ class TikTokService extends BaseSocialMediaService
             return SocialApiResult::failure(SyncLogStatus::NotConfigured, 'Konfigurasi TikTok API belum lengkap.');
         }
 
+        $codeVerifier = $params['code_verifier'] ?? null;
+        if (! is_string($codeVerifier) || $codeVerifier === '') {
+            return SocialApiResult::failure(
+                SyncLogStatus::AuthFailed,
+                'PKCE code verifier tidak tersedia. Ulangi proses koneksi TikTok.'
+            );
+        }
+
         try {
             $tokenResponse = Http::asForm()->timeout(15)->post('https://open.tiktokapis.com/v2/oauth/token/', [
                 'client_key' => config('services.tiktok.client_key'),
                 'client_secret' => config('services.tiktok.client_secret'),
                 'code' => $code,
+                'code_verifier' => $codeVerifier,
                 'grant_type' => 'authorization_code',
                 'redirect_uri' => config('services.tiktok.redirect_uri'),
             ]);

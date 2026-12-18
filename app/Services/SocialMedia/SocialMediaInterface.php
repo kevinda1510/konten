@@ -19,7 +19,7 @@ interface SocialMediaInterface
      */
     public function missingConfigKeys(): array;
 
-    public function getAuthorizationUrl(string $state): string;
+    public function getAuthorizationUrl(string $state, ?string $codeChallenge = null): string;
 
     /**
      * @param  array<string, mixed>  $params

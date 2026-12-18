@@ -40,7 +40,7 @@ PHP, Composer, Node.js, dan MySQL dijalankan di container; tidak perlu dipasang 
    docker compose up -d --build
    ```
 
-   Container app akan mengisi dependency Composer, membuat `APP_KEY` hanya jika masih kosong, lalu menjalankan `php artisan migrate --force`. Migration normal digunakan; data tidak dihapus.
+   Compose menyediakan database MySQL `konten_tracker`. Container app akan mengisi dependency Composer, membuat `APP_KEY` hanya jika masih kosong, lalu menjalankan `php artisan migrate --force`. Migration normal digunakan; data tidak dihapus.
 
 4. Tunggu sampai service siap:
 
@@ -107,7 +107,7 @@ Service `queue` menjalankan worker Laravel dan service `scheduler` menjalankan s
 
 ## Database dan data
 
-Data MySQL tersimpan di named volume `mysql_data` dan bertahan setelah `docker compose down` atau container dibuat ulang. Setiap clone di komputer developer memiliki volume lokalnya sendiri.
+Data MySQL tersimpan di named volume `mysql_data` dan bertahan setelah `docker compose down` atau container dibuat ulang. Cache Laravel Docker disimpan terpisah di `bootstrap_cache`, agar tidak berbagi cache konfigurasi dengan Laragon. Setiap clone di komputer developer memiliki volume lokalnya sendiri.
 
 Jangan gunakan `docker compose down -v` jika ingin mempertahankan database. Jangan jalankan `migrate:fresh` atau `db:wipe` pada data yang ingin disimpan.
 
@@ -129,5 +129,5 @@ Compose membangun ulang app ketika Dockerfile atau dependency berubah. Volume da
 - **Vite/HMR tidak tersambung:** pastikan port 5174 tersedia dan service `node` berstatus running. Periksa `docker compose logs -f node`.
 - **Database belum siap:** tunggu healthcheck MySQL menjadi `healthy`, lalu lihat `docker compose logs -f mysql app`.
 - **Perubahan dependency tidak terbaca:** bangun ulang dengan `docker compose up -d --build`; dependency PHP dan npm dipasang dari lockfile masing-masing.
-- **Environment berubah:** restart service terkait dengan `docker compose restart app queue scheduler`. File `.env` yang sudah ada tidak diganti otomatis.
+- **Environment berubah:** konfigurasi Compose di-cache saat container app mulai. Restart service terkait dengan `docker compose restart app queue scheduler`; file `.env` yang sudah ada tidak diganti otomatis.
 - **Aplikasi menggunakan key lama:** jangan membuat key baru jika ada token OAuth atau data terenkripsi yang perlu dipertahankan.
