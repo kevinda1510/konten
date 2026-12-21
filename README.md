@@ -50,7 +50,7 @@ PHP, Composer, Node.js, dan MySQL dijalankan di container; tidak perlu dipasang 
 
 5. Buka aplikasi:
 
-   - Laravel: <http://localhost:8000>
+   - Laravel: <http://localhost:8001>
    - Vite/HMR: <http://localhost:5174>
 
 Vite berjalan di port 5173 di dalam container. Port host 5173 sedang digunakan pada mesin pengembangan ini, jadi Docker mempublikasikannya sebagai 5174. MySQL hanya tersedia di jaringan internal Docker (host `mysql`, port 3306) dan tidak mengambil port MySQL Windows.
@@ -125,7 +125,7 @@ Compose membangun ulang app ketika Dockerfile atau dependency berubah. Volume da
 ## Troubleshooting Windows
 
 - **Docker daemon tidak aktif:** buka Docker Desktop, tunggu status “Running”, lalu ulangi `docker compose up -d --build`.
-- **Port 8000 bentrok:** hentikan aplikasi lain yang memakai port tersebut atau ubah port host di bagian `ports` service `app` (angka kiri); gunakan port yang sama pada `APP_URL` di Compose.
+- **Port 8001 bentrok:** hentikan aplikasi lain yang memakai port tersebut atau ubah port host di bagian `ports` service `app` (angka kiri); gunakan port yang sama pada `APP_URL` di Compose.
 - **Vite/HMR tidak tersambung:** pastikan port 5174 tersedia dan service `node` berstatus running. Periksa `docker compose logs -f node`.
 - **Database belum siap:** tunggu healthcheck MySQL menjadi `healthy`, lalu lihat `docker compose logs -f mysql app`.
 - **Perubahan dependency tidak terbaca:** bangun ulang dengan `docker compose up -d --build`; dependency PHP dan npm dipasang dari lockfile masing-masing.

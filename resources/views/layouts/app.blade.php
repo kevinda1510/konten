@@ -88,13 +88,21 @@
                 @endif
             </nav>
 
-            <div class="p-4 border-t border-slate-200/80 text-xs text-slate-500">
-                <div class="flex items-center justify-between">
+            <div class="p-4 border-t border-slate-200/80 space-y-3">
+                <div class="flex items-center justify-between text-xs text-slate-500">
                     <span>Peran Aktif</span>
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200">
                         {{ auth()->user()?->role?->label() }}
                     </span>
                 </div>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit"
+                            class="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-red-200 text-sm font-semibold text-red-600 hover:bg-red-50 transition">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        <span>Keluar</span>
+                    </button>
+                </form>
             </div>
         </aside>
 

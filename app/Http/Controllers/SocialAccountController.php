@@ -45,7 +45,20 @@ class SocialAccountController extends Controller
         return view('social-accounts.index', [
             'platformStatuses' => $platformStatuses,
             'accounts' => $accounts,
+            'oauthPending' => (bool) request()->session()->get('social_oauth_state'),
         ]);
+    }
+
+    public function cancel(Request $request): RedirectResponse
+    {
+        $request->session()->forget([
+            'social_oauth_state',
+            'social_oauth_platform',
+            'social_oauth_code_verifier',
+        ]);
+
+        return redirect()->route('social-accounts.index')
+            ->with('status', 'Proses koneksi akun media sosial dibatalkan.');
     }
 
     public function redirect(Request $request, string $platform): RedirectResponse

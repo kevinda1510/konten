@@ -74,6 +74,7 @@ Route::middleware(['auth', 'active'])->group(function (): void {
         Route::get('/social-accounts', [SocialAccountController::class, 'index'])->name('social-accounts.index');
         Route::get('/social-accounts/connect/{platform}', [SocialAccountController::class, 'redirect'])->name('social-accounts.redirect');
         Route::get('/social-accounts/callback/{provider}', [SocialAccountController::class, 'callback'])->name('social-accounts.callback');
+        Route::post('/social-accounts/cancel-oauth', [SocialAccountController::class, 'cancel'])->name('social-accounts.cancel-oauth');
         Route::post('/social-accounts/{socialAccount}/refresh', [SocialAccountController::class, 'refresh'])->name('social-accounts.refresh');
         Route::post('/social-accounts/{socialAccount}/disconnect', [SocialAccountController::class, 'disconnect'])->name('social-accounts.disconnect');
 
