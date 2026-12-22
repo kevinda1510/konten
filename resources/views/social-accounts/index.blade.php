@@ -60,6 +60,32 @@
                             <i data-lucide="link-2" class="w-3.5 h-3.5"></i>
                             <span>Hubungkan {{ $platform->label() }}</span>
                         </a>
+                        @if($platform === \App\Enums\Platform::TikTok)
+                            <details class="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                                <summary class="cursor-pointer text-xs font-semibold text-slate-700">Hubungkan Manual</summary>
+                                <form method="POST" action="{{ route('social-accounts.manual', $platform->value) }}" class="mt-3 space-y-3">
+                                    @csrf
+                                    <div>
+                                        <label for="tiktok_access_token" class="block text-[11px] font-medium text-slate-600">Access Token</label>
+                                        <input id="tiktok_access_token" name="access_token" type="password" required autocomplete="off"
+                                               class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+                                    </div>
+                                    <div>
+                                        <label for="tiktok_refresh_token" class="block text-[11px] font-medium text-slate-600">Refresh Token</label>
+                                        <input id="tiktok_refresh_token" name="refresh_token" type="password" required autocomplete="off"
+                                               class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+                                    </div>
+                                    <div>
+                                        <label for="tiktok_expires_in" class="block text-[11px] font-medium text-slate-600">Waktu berlaku access token (detik)</label>
+                                        <input id="tiktok_expires_in" name="expires_in" type="number" min="60" value="86400"
+                                               class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+                                    </div>
+                                    <button type="submit" class="w-full rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800">
+                                        Simpan & Validasi Token
+                                    </button>
+                                </form>
+                            </details>
+                        @endif
                     @else
                         <button type="button" disabled
                                 class="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-100 text-slate-400 text-xs font-semibold cursor-not-allowed">

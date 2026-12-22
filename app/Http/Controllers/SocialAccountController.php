@@ -10,6 +10,7 @@ use App\Services\SocialMedia\SocialMediaFactory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -177,6 +178,92 @@ class SocialAccountController extends Controller
 
         return redirect()->route('social-accounts.index')
             ->with('status', "Akun {$platformEnum->label()} ({$account->account_name}) berhasil dihubungkan.");
+    }
+
+    public function connectManual(Request $request, string $platform): RedirectResponse
+    {
+        $platformEnum = Platform::tryFrom($platform);
+        if ($platformEnum !== Platform::TikTok) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'access_token' => ['required', 'string'],
+            'refresh_token' => ['required', 'string'],
+            'expires_in' => ['nullable', 'integer', 'min:60'],
+        ]);
+
+        try {
+            $userResponse = Http::withToken($validated['access_token'])
+                ->timeout(15)
+                ->get('https://open.tiktokapis.com/v2/user/info/', [
+                    'fields' => 'open_id,display_name,avatar_url,username',
+                ]);
+        } catch (\Illuminate\Http\Client\ConnectionException $exception) {
+            return redirect()->route('social-accounts.index')->withErrors([
+                'oauth' => 'Tidak dapat menghubungi TikTok API: '.$exception->getMessage(),
+            ]);
+        }
+
+        if ($userResponse->failed()) {
+            $body = $userResponse->json() ?? [];
+            $message = data_get($body, 'error.message')
+                ?? data_get($body, 'message')
+                ?? 'Access token TikTok tidak valid.';
+
+            return redirect()->route('social-accounts.index')->withErrors([
+                'oauth' => 'Gagal memvalidasi token TikTok: '.$message,
+            ]);
+        }
+
+        $user = data_get($userResponse->json(), 'data.user', []);
+        $externalAccountId = $user['open_id'] ?? null;
+        if (! is_string($externalAccountId) || $externalAccountId === '') {
+            return redirect()->route('social-accounts.index')->withErrors([
+                'oauth' => 'TikTok tidak mengembalikan open_id akun. Pastikan scope user.info.basic aktif.',
+            ]);
+        }
+
+        $account = DB::transaction(function () use ($request, $platformEnum, $user, $externalAccountId, $validated): SocialAccount {
+            $account = SocialAccount::updateOrCreate(
+                [
+                    'platform' => $platformEnum->value,
+                    'external_account_id' => $externalAccountId,
+                ],
+                [
+                    'user_id' => $request->user()->id,
+                    'account_name' => $user['display_name'] ?? 'TikTok Manual',
+                    'username' => ! empty($user['username']) ? '@'.$user['username'] : null,
+                    'avatar_url' => $user['avatar_url'] ?? null,
+                    'status' => SocialAccountStatus::Connected,
+                    'last_error' => null,
+                ]
+            );
+
+            $expiresIn = (int) ($validated['expires_in'] ?? 86400);
+            $account->socialConnection()->updateOrCreate(
+                ['social_account_id' => $account->id],
+                [
+                    'access_token' => $validated['access_token'],
+                    'refresh_token' => $validated['refresh_token'],
+                    'token_type' => 'Bearer',
+                    'expires_at' => now()->addSeconds($expiresIn),
+                    'scopes' => ['user.info.basic', 'video.list'],
+                    'metadata' => ['connected_via' => 'manual'],
+                ]
+            );
+
+            return $account;
+        });
+
+        AuditLog::record('social_account.connected', $account, [
+            'platform' => $platformEnum->value,
+            'account_name' => $account->account_name,
+            'connected_via' => 'manual',
+        ]);
+
+        return redirect()->route('social-accounts.index')
+            ->with('status', "Akun {$platformEnum->label()} ({$account->account_name}) berhasil dihubungkan secara manual.");
     }
 
     public function refresh(SocialAccount $socialAccount): RedirectResponse

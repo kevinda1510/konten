@@ -23,6 +23,43 @@ class SocialMediaServicesAndSyncTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_tiktok_account_can_be_connected_manually_with_tokens(): void
+    {
+        Http::fake([
+            'https://open.tiktokapis.com/v2/user/info*' => Http::response([
+                'data' => [
+                    'user' => [
+                        'open_id' => 'manual-tiktok-open-id',
+                        'display_name' => 'TikTok Manual',
+                        'username' => 'konten.manual',
+                    ],
+                ],
+            ]),
+        ]);
+
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->post(route('social-accounts.manual', 'tiktok'), [
+                'access_token' => 'manual-access-token',
+                'refresh_token' => 'manual-refresh-token',
+                'expires_in' => 86400,
+            ])
+            ->assertRedirect(route('social-accounts.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('social_accounts', [
+            'platform' => Platform::TikTok->value,
+            'external_account_id' => 'manual-tiktok-open-id',
+            'account_name' => 'TikTok Manual',
+            'status' => SocialAccountStatus::Connected->value,
+        ]);
+
+        $account = SocialAccount::where('external_account_id', 'manual-tiktok-open-id')->firstOrFail();
+        $this->assertSame('manual-access-token', $account->socialConnection->access_token);
+        $this->assertSame('manual-refresh-token', $account->socialConnection->refresh_token);
+    }
+
     public function test_tiktok_oauth_uses_pkce_challenge_and_code_verifier(): void
     {
         config([
