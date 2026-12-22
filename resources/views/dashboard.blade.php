@@ -90,9 +90,15 @@
                     @endforeach
                 </div>
             </div>
-            <div class="h-72">
-                <canvas id="performanceOverviewChart"></canvas>
-            </div>
+            @if(!empty($timeSeries['labels']))
+                <div class="h-72">
+                    <canvas id="performanceOverviewChart"></canvas>
+                </div>
+            @else
+                <div class="h-72 flex items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500">
+                    Belum ada snapshot metrik untuk grafik performa.
+                </div>
+            @endif
         </div>
 
         <div class="bg-white rounded-2xl shadow-xs ring-1 ring-slate-200/80 p-5 flex flex-col justify-between">
@@ -229,9 +235,10 @@
 
 @push('scripts')
 <script>
-document.addEventListener('DOMContentLoaded', () => {
-    if (typeof window.Chart === 'undefined') return;
+const initDashboardCharts = () => {
+    if (typeof window.Chart === 'undefined') return false;
 
+    let initialized = false;
     const overviewCtx = document.getElementById('performanceOverviewChart');
     if (overviewCtx) {
         const ts = @json($timeSeries);
@@ -256,6 +263,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
         });
+        initialized = true;
     }
 
     const platformCtx = document.getElementById('platformDistributionChart');
@@ -279,7 +287,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 plugins: { legend: { display: false } }
             }
         });
+        initialized = true;
     }
-});
+
+    return initialized;
+};
+
+const startDashboardCharts = (attempt = 0) => {
+    if (initDashboardCharts() || attempt >= 20) return;
+    window.setTimeout(() => startDashboardCharts(attempt + 1), 50);
+};
+
+document.addEventListener('DOMContentLoaded', () => startDashboardCharts());
 </script>
 @endpush
