@@ -100,6 +100,35 @@
             </div>
         </div>
 
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="rounded-2xl border border-slate-200/80 p-5">
+                <h3 class="text-sm font-semibold text-slate-900">Ringkasan Performa per Platform</h3>
+                <p class="mt-1 text-xs text-slate-500">Perbandingan total tayangan dan suka pada periode laporan.</p>
+                @if(count($report['platforms']) > 0)
+                    <div class="h-72 mt-4">
+                        <canvas id="reportPlatformChart"></canvas>
+                    </div>
+                @else
+                    <div class="h-72 mt-4 flex items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500">
+                        Belum ada data performa platform.
+                    </div>
+                @endif
+            </div>
+            <div class="rounded-2xl border border-slate-200/80 p-5">
+                <h3 class="text-sm font-semibold text-slate-900">Perbandingan Interaksi</h3>
+                <p class="mt-1 text-xs text-slate-500">Likes, comments, dan shares pada periode laporan.</p>
+                @if(count($report['platforms']) > 0)
+                    <div class="h-72 mt-4">
+                        <canvas id="reportInteractionChart"></canvas>
+                    </div>
+                @else
+                    <div class="h-72 mt-4 flex items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500">
+                        Belum ada data interaksi.
+                    </div>
+                @endif
+            </div>
+        </div>
+
         <!-- Platform Breakdown -->
         <div>
             <h3 class="text-sm font-semibold text-slate-900 mb-3">Performa per Platform</h3>
@@ -214,3 +243,67 @@
         </div>
     </div>
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const platforms = @json($report['platforms']);
+    if (!platforms.length) return;
+
+    const initReportCharts = (attempt = 0) => {
+        if (typeof window.Chart === 'undefined') {
+            if (attempt < 20) window.setTimeout(() => initReportCharts(attempt + 1), 50);
+            return;
+        }
+
+        const platformCtx = document.getElementById('reportPlatformChart');
+        if (platformCtx) {
+            new window.Chart(platformCtx, {
+                type: 'bar',
+                data: {
+                    labels: platforms.map(item => item.label),
+                    datasets: [
+                        { label: 'Views', data: platforms.map(item => item.total_views), backgroundColor: '#2563EB', borderRadius: 6 },
+                        { label: 'Likes', data: platforms.map(item => item.total_likes), backgroundColor: '#10B981', borderRadius: 6 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+
+        const interactionCtx = document.getElementById('reportInteractionChart');
+        if (interactionCtx) {
+            new window.Chart(interactionCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Likes', 'Comments', 'Shares'],
+                    datasets: [{
+                        data: [
+                            platforms.reduce((sum, item) => sum + Number(item.total_likes || 0), 0),
+                            platforms.reduce((sum, item) => sum + Number(item.total_comments || 0), 0),
+                            platforms.reduce((sum, item) => sum + Number(item.total_shares || 0), 0)
+                        ],
+                        backgroundColor: ['#10B981', '#F59E0B', '#8B5CF6'],
+                        borderWidth: 2,
+                        borderColor: '#FFFFFF'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '62%',
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+    };
+
+    initReportCharts();
+});
+</script>
+@endpush
